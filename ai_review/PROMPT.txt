@@ -1,0 +1,166 @@
+You are a senior C systems programmer reviewing a student's implementation of printf, written for Holberton School. Constraints: C89 (gnu89), compiled with -Wall -Werror -Wextra -pedantic, Betty style, allowed functions only write, malloc, free, va_start, va_end, va_copy, va_arg.
+
+Focus your review on ERROR HANDLING AND SYSTEM-CALL USAGE:
+1. Are return values of write() checked and propagated correctly? What does _printf return when output fails?
+2. How efficient is the use of system calls, and what would you change?
+3. Any undefined behaviour, integer overflow, or edge cases (INT_MIN, NULL, lone '%')?
+
+For each issue give: the file and line, why it is a problem, a concrete input that triggers it, and a suggested fix. Also list what the code does correctly. Do not rewrite the whole program.
+
+Here is the code:
+
+===== main.h =====
+     1	#ifndef MAIN_H
+     2	#define MAIN_H
+     3	
+     4	#include <stdarg.h>
+     5	#include <stddef.h>
+     6	
+     7	/**
+     8	 * struct specifier - links a conversion specifier to its print function
+     9	 * @spec: the conversion specifier character
+    10	 * @f: function that prints the matching argument
+    11	 */
+    12	typedef struct specifier
+    13	{
+    14		char spec;
+    15		int (*f)(va_list *args);
+    16	} spec_t;
+    17	
+    18	int _printf(const char *format, ...);
+    19	int _putchar(char c);
+    20	int print_char(va_list *args);
+    21	int print_string(va_list *args);
+    22	int print_percent(va_list *args);
+    23	
+    24	#endif /* MAIN_H */
+
+===== _printf.c =====
+     1	#include "main.h"
+     2	
+     3	/**
+     4	 * handle_spec - prints the argument matching a conversion specifier
+     5	 * @c: the conversion specifier character
+     6	 * @args: pointer to the list of arguments
+     7	 *
+     8	 * Return: number of characters printed
+     9	 */
+    10	static int handle_spec(char c, va_list *args)
+    11	{
+    12		spec_t specs[] = {
+    13			{'c', print_char},
+    14			{'s', print_string},
+    15			{'%', print_percent},
+    16			{'\0', NULL}
+    17		};
+    18		int i;
+    19	
+    20		for (i = 0; specs[i].spec != '\0'; i++)
+    21		{
+    22			if (specs[i].spec == c)
+    23				return (specs[i].f(args));
+    24		}
+    25	
+    26		_putchar('%');
+    27		_putchar(c);
+    28		return (2);
+    29	}
+    30	
+    31	/**
+    32	 * _printf - produces output according to a format
+    33	 * @format: character string containing zero or more directives
+    34	 *
+    35	 * Return: number of characters printed, or -1 on error
+    36	 */
+    37	int _printf(const char *format, ...)
+    38	{
+    39		va_list args;
+    40		int i, count = 0;
+    41	
+    42		if (format == NULL)
+    43			return (-1);
+    44	
+    45		va_start(args, format);
+    46		for (i = 0; format[i] != '\0'; i++)
+    47		{
+    48			if (format[i] != '%')
+    49			{
+    50				count += _putchar(format[i]);
+    51				continue;
+    52			}
+    53			i++;
+    54			if (format[i] == '\0')
+    55			{
+    56				va_end(args);
+    57				return (-1);
+    58			}
+    59			count += handle_spec(format[i], &args);
+    60		}
+    61		va_end(args);
+    62	
+    63		return (count);
+    64	}
+
+===== print_functions.c =====
+     1	#include <unistd.h>
+     2	#include "main.h"
+     3	
+     4	/**
+     5	 * _putchar - writes the character c to stdout
+     6	 * @c: the character to print
+     7	 *
+     8	 * Return: 1 on success, -1 on error
+     9	 */
+    10	int _putchar(char c)
+    11	{
+    12		return (write(1, &c, 1));
+    13	}
+    14	
+    15	/**
+    16	 * print_char - prints a character argument
+    17	 * @args: pointer to the list of arguments
+    18	 *
+    19	 * Return: number of characters printed
+    20	 */
+    21	int print_char(va_list *args)
+    22	{
+    23		char c = (char)va_arg(*args, int);
+    24	
+    25		return (_putchar(c));
+    26	}
+    27	
+    28	/**
+    29	 * print_string - prints a string argument
+    30	 * @args: pointer to the list of arguments
+    31	 *
+    32	 * Return: number of characters printed
+    33	 */
+    34	int print_string(va_list *args)
+    35	{
+    36		char *s = va_arg(*args, char *);
+    37		int count = 0;
+    38	
+    39		if (s == NULL)
+    40			s = "(null)";
+    41	
+    42		while (s[count] != '\0')
+    43		{
+    44			_putchar(s[count]);
+    45			count++;
+    46		}
+    47	
+    48		return (count);
+    49	}
+    50	
+    51	/**
+    52	 * print_percent - prints a percent sign
+    53	 * @args: pointer to the list of arguments (unused)
+    54	 *
+    55	 * Return: number of characters printed
+    56	 */
+    57	int print_percent(va_list *args)
+    58	{
+    59		(void)args;
+    60	
+    61		return (_putchar('%'));
+    62	}
